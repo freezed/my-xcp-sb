@@ -6,9 +6,13 @@ IFS=$'\n\t'
 # Manipulate XCP-ng objects with `xe`, the XAPI CLI
 # See: https://docs.xcp-ng.org/appendix/cli_reference
 #
+# TODO: manage SSH hostnames & VM 'name-label'
+#
+
+unset vm_name
 
 # List of required commands
-REQUIRED_COMMANDS=(date xe)
+REQUIRED_COMMANDS=(date ssh xe)
 
 log_this()
 {
@@ -28,10 +32,12 @@ help()
 {
    printf "This is a xe (XAPI CLI) wrapper, to ease spiking, discovery and testing.\n\n"
    printf "It’s not intended to be used in a production environment, proceed with caution.\n\n"
-   printf "Syntax: ${0##*/} [\055hc]\n"
+   printf "/!\ SSH command will use VM 'name-label' as hostname /!\\ \n\n"
+   printf "Syntax: ${0##*/} [\055hc] [\055m <VM_NAME>]\n"
    printf "Options:\n"
    printf "\055h              Print this help.\n"
    printf "\055c              Show pool context (no changes)\n"
+   printf "\055m <VM_NAME>    Show VM context (no changes)\n"
    exit
 }
 
@@ -58,10 +64,34 @@ show_pool_context ()
    exit
 }
 
+show_vm_context ()
+{
+   log_this "Fetching context…" "VM"
+
+   VM_ID=$(xe vm-list name-label=${vm_name} --minimal)
+   LST_SNP=$(xe snapshot-list snapshot-of=${VM_ID} children=${VM_ID} --minimal)
+   VDI_ID=$(xe vbd-list vm-uuid=${VM_ID} empty=false params=vdi-uuid --minimal)
+   SR_ID=$(xe vdi-list uuid=${VDI_ID} params=sr-uuid --minimal)
+   vdi_param_on_boot=$(xe vdi-param-get uuid=${VDI_ID} param-name=on-boot --minimal)
+   files_list=$(ssh ${vm_name} -- ls  | tr '\n' ',')
+
+   log_this "Objects related: LST_SNP ${LST_SNP}|SR_ID ${SR_ID}|VDI_ID ${VDI_ID}|VM_ID ${VM_ID}" "VM"
+   log_this "VDI on-boot config is: ${vdi_param_on_boot}" "VM"
+   log_this "File present: ${files_list}" "VM"
+}
+
 # Parse option
-while getopts "ch" option; do
+while getopts "m:ch" option; do
    case $option in
       c) show_pool_context ;;
+      m) vm_name=${OPTARG} ;;
       h) help ;;
    esac
 done
+
+run_pre_check
+
+if [[ -v vm_name ]]; then
+   show_vm_context
+   exit
+fi
