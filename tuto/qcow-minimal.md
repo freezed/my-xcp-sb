@@ -23,28 +23,27 @@ Utilisation des _snapshots natif_ : via une chaîne d'images ([_backing-files_
 
 ```console
 user@laptop:~$ sudo apt update && sudo apt install qemu-utils libvirt-daemon-system libvirt-clients
-user@laptop:~$ sudo usermod -aG libvirt ${USER}
+user@laptop:~$ sudo usermod --append --groups libvirt ${USER}
 user@laptop:~$ ls --format=long /dev/kvm
-user@laptop:~$ W_DIR="~/qsb"
+user@laptop:~$ W_DIR="/home/${USER}/qsb"
 user@laptop:~$ mkdir --parent ${W_DIR} && cd ${W_DIR}
-user@laptop:~$ MARK_IDS=(A B C)
+user@laptop:~/qsb $ MARK_IDS=(A B C)
 ```
-
 
 #### 1. Image initiale (`init_0`)
 
 ```console
 user@laptop:~/qsb $ sudo modprobe nbd
-user@laptop:~$ qemu-img create --format qcow2 alpha-init_0.qcow2 1G
+user@laptop:~/qsb $ qemu-img create --format qcow2 alpha-init_0.qcow2 1G
 Formatting 'alpha-init_0.qcow2', fmt=qcow2 cluster_size=65536 extended_l2=off compression_type=zlib size=1073741824 lazy_refcounts=off refcount_bits=16
 
-user@laptop:~$ dd if=/dev/urandom of=alpha-mark_A bs=1M count=8 status=none
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0.qcow2
-user@laptop:~$ sudo dd if=alpha-mark_A of=/dev/nbd0 bs=1M count=8 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ dd if=/dev/urandom of=alpha-mark_A bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0.qcow2
+user@laptop:~/qsb $ sudo dd if=alpha-mark_A of=/dev/nbd0 bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
 
-user@laptop:~$ qemu-img map alpha-init_0.qcow2
+user@laptop:~/qsb $ qemu-img map alpha-init_0.qcow2
 Offset          Length          Mapped to       File
 0               0x800000        0x50000         alpha-init_0.qcow2
 ```
@@ -57,16 +56,16 @@ Une image QCOW2 peut être créée _au-dessus_ d'une autre image, dite _backing 
 Dans les commandes ci-dessous, les lectures tomberont sur `init_0`, les écritures restent dans `snap_1`.
 
 ```console
-user@laptop:~$ qemu-img create --format qcow2 --options backing_file=alpha-init_0.qcow2,backing_fmt=qcow2 alpha-snap_1.qcow2
+user@laptop:~/qsb $ qemu-img create --format qcow2 --options backing_file=alpha-init_0.qcow2,backing_fmt=qcow2 alpha-snap_1.qcow2
 Formatting 'alpha-snap_1.qcow2', fmt=qcow2 cluster_size=65536 extended_l2=off compression_type=zlib size=1073741824 backing_file=alpha-init_0.qcow2 backing_fmt=qcow2 lazy_refcounts=off refcount_bits=16
 
-user@laptop:~$ dd if=/dev/urandom of=alpha-mark_B bs=1M count=8 status=none
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_1.qcow2
-user@laptop:~$ sudo dd if=alpha-mark_B of=/dev/nbd0 bs=1M count=8 seek=64 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ dd if=/dev/urandom of=alpha-mark_B bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_1.qcow2
+user@laptop:~/qsb $ sudo dd if=alpha-mark_B of=/dev/nbd0 bs=1M count=8 seek=64 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
 
-user@laptop:~$ qemu-img info --backing-chain alpha-snap_1.qcow2
+user@laptop:~/qsb $ qemu-img info --backing-chain alpha-snap_1.qcow2
 image: alpha-snap_1.qcow2
 file format: qcow2
 virtual size: 1 GiB (1073741824 bytes)
@@ -105,7 +104,7 @@ Child node '/file':
     file length: 8.31 MiB (8716288 bytes)
     disk size: 8.03 MiB
 
-user@laptop:~$ qemu-img map alpha-snap_1.qcow2
+user@laptop:~/qsb $ qemu-img map alpha-snap_1.qcow2
 Offset          Length          Mapped to       File
 0               0x800000        0x50000         alpha-init_0.qcow2
 0x4000000       0x800000        0x50000         alpha-snap_1.qcow2
@@ -117,7 +116,7 @@ Offset          Length          Mapped to       File
 
 
 ```console
-user@laptop:~$ qemu-img compare alpha-init_0.qcow2 alpha-snap_1.qcow2
+user@laptop:~/qsb $ qemu-img compare alpha-init_0.qcow2 alpha-snap_1.qcow2
 Content mismatch at offset 67108864!
 ```
 
@@ -127,12 +126,12 @@ Content mismatch at offset 67108864!
 #### 3. Lire `mark_A` depuis `snap_1`
 
 ```console
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_1.qcow2
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_1 bs=1M count=8 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_1.qcow2
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_1 bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
 
-user@laptop:~$ cmp alpha-mark_A alpha-mark_A-read_1 && echo "mark_A is OK"
+user@laptop:~/qsb $ cmp alpha-mark_A alpha-mark_A-read_1 && echo "mark_A is OK"
 alpha-mark_A is OK
 ```
 
@@ -140,15 +139,15 @@ alpha-mark_A is OK
 #### 4. Second snapshot : `snap_2`
 
 ```console
-user@laptop:~$ qemu-img create --format qcow2 --options backing_file=alpha-snap_1.qcow2,backing_fmt=qcow2 alpha-snap_2.qcow2
+user@laptop:~/qsb $ qemu-img create --format qcow2 --options backing_file=alpha-snap_1.qcow2,backing_fmt=qcow2 alpha-snap_2.qcow2
 Formatting 'alpha-snap_2.qcow2', fmt=qcow2 cluster_size=65536 extended_l2=off compression_type=zlib size=1073741824 backing_file=alpha-snap_1.qcow2 backing_fmt=qcow2 lazy_refcounts=off refcount_bits=16
 
-user@laptop:~$ dd if=/dev/urandom of=alpha-mark_C bs=1M count=8 status=none
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_2.qcow2
-user@laptop:~$ sudo dd if=alpha-mark_C of=/dev/nbd0 bs=1M count=8 seek=128 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ dd if=/dev/urandom of=alpha-mark_C bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_2.qcow2
+user@laptop:~/qsb $ sudo dd if=alpha-mark_C of=/dev/nbd0 bs=1M count=8 seek=128 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
-user@laptop:~$ qemu-img info --backing-chain alpha-snap_2.qcow2
+user@laptop:~/qsb $ qemu-img info --backing-chain alpha-snap_2.qcow2
 image: alpha-snap_2.qcow2
 file format: qcow2
 virtual size: 1 GiB (1073741824 bytes)
@@ -207,7 +206,7 @@ Child node '/file':
     file length: 8.31 MiB (8716288 bytes)
     disk size: 8.03 MiB
 
-user@laptop:~$ qemu-img map alpha-snap_2.qcow2
+user@laptop:~/qsb $ qemu-img map alpha-snap_2.qcow2
 Offset          Length          Mapped to       File
 0               0x800000        0x50000         alpha-init_0.qcow2
 0x4000000       0x800000        0x50000         alpha-snap_1.qcow2
@@ -221,10 +220,10 @@ Offset          Length          Mapped to       File
 > _offset_ : `seek=128 × bs=1M =  128 × 1 MiB = 128 MiB = 0x8000000` (`134217728`)
 
 ```console
-user@laptop:~$ qemu-img compare alpha-init_0.qcow2 alpha-snap_2.qcow2
+user@laptop:~/qsb $ qemu-img compare alpha-init_0.qcow2 alpha-snap_2.qcow2
 Content mismatch at offset 67108864!
 
-user@laptop:~$ qemu-img compare alpha-snap_1.qcow2 alpha-snap_2.qcow2
+user@laptop:~/qsb $ qemu-img compare alpha-snap_1.qcow2 alpha-snap_2.qcow2
 Content mismatch at offset 134217728!
 ```
 
@@ -238,14 +237,14 @@ Par exemple, pour `mark_B`, avec `seek=64` la lecture contient des `0` jusqu’�
 Ici `skip=<N>` permet de lire la marque seulement à partir de `<N>`.
 
 ```console
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_2.qcow2
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_2 bs=1M count=8 status=none
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_2 bs=1M count=8 skip=64 status=none
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_C-read_2 bs=1M count=8 skip=128 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-snap_2.qcow2
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_2 bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_2 bs=1M count=8 skip=64 status=none
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_C-read_2 bs=1M count=8 skip=128 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
 
-user@laptop:~$ for mkid in ${MARK_IDS[@]} ; do cmp alpha-mark_${mkid} alpha-mark_${mkid}-read_2 && echo "mark_${mkid} is OK"; done
+user@laptop:~/qsb $ for mkid in ${MARK_IDS[@]} ; do cmp alpha-mark_${mkid} alpha-mark_${mkid}-read_2 && echo "mark_${mkid} is OK"; done
 mark_A is OK
 mark_B is OK
 mark_C is OK
@@ -255,12 +254,12 @@ mark_C is OK
 #### 6. Chercher `mark_B` dans `init_0`
 
 ```console
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0.qcow2
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_0 bs=1M count=8 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0.qcow2
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_0 bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
 
-user@laptop:~$ cmp alpha-mark_B alpha-mark_B-read_0 && echo "mark_B is OK"
+user@laptop:~/qsb $ cmp alpha-mark_B alpha-mark_B-read_0 && echo "mark_B is OK"
 alpha-mark_B alpha-mark_B-read_0 sont différents: octet 1, ligne 1
 ```
 
@@ -270,7 +269,7 @@ alpha-mark_B alpha-mark_B-read_0 sont différents: octet 1, ligne 1
 #### 7. Fusion de `snap_2` dans `init_0`
 
 ```console
-user@laptop:~$ qemu-img commit --base alpha-init_0.qcow2 alpha-snap_2.qcow2
+user@laptop:~/qsb $ qemu-img commit --base alpha-init_0.qcow2 alpha-snap_2.qcow2
 Image committed.
 ```
 
@@ -281,7 +280,7 @@ Les écritures partent dans un ordre arbitraire, et le moteur de cluster de qcow
 Témoin de ce comportement : les valeurs de `Mapped to` : `0x950000`, `0x850000`, `0xa50000`, etc.
 
 ```console
-user@laptop:~$ qemu-img map alpha-init_0.qcow2 && qemu-img map alpha-snap_1.qcow2 && qemu-img map alpha-snap_2.qcow2
+user@laptop:~/qsb $ qemu-img map alpha-init_0.qcow2 && qemu-img map alpha-snap_1.qcow2 && qemu-img map alpha-snap_2.qcow2
 Offset          Length          Mapped to       File
 0               0x800000        0x50000         alpha-init_0.qcow2
 0x4000000       0x700000        0x850000        alpha-init_0.qcow2
@@ -310,7 +309,7 @@ Offset          Length          Mapped to       File
 0x4000000       0x800000        0x50000         alpha-snap_1.qcow2
 0x8000000       0x800000        0x50000         alpha-snap_2.qcow2
 
-user@laptop:~$ ls -shw1 *w2
+user@laptop:~/qsb $ ls -shw1 *w2
  25M alpha-init_0.qcow2
 8,1M alpha-snap_1.qcow2
 8,1M alpha-snap_2.qcow2
@@ -327,14 +326,14 @@ user@laptop:~$ ls -shw1 *w2
 Avant de supprimer `snap_1` et `snap_2`, désormais inutile, on peut encore aller lire les 3 marqueurs dans `init_0` pour s’assurer de leur présence.
 
 ```console
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0.qcow2
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_0c bs=1M count=8 status=none
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_0c bs=1M count=8 skip=64 status=none
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_C-read_0c bs=1M count=8 skip=128 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0.qcow2
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_0c bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_0c bs=1M count=8 skip=64 status=none
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_C-read_0c bs=1M count=8 skip=128 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
 
-user@laptop:~$ for mkid in ${MARK_IDS[@]} ; do cmp alpha-mark_${mkid} alpha-mark_${mkid}-read_0c && echo "mark_${mkid} is OK"; done
+user@laptop:~/qsb $ for mkid in ${MARK_IDS[@]} ; do cmp alpha-mark_${mkid} alpha-mark_${mkid}-read_0c && echo "mark_${mkid} is OK"; done
 mark_A is OK
 mark_B is OK
 mark_C is OK
@@ -348,7 +347,7 @@ rm *snap_* *read_*
 Maintenant qu’il n’y a plus d’image liées, ont peut _normaliser_ `init_0` :
 
 ```console
-user@laptop:~$ qemu-img map alpha-init_0.qcow2
+user@laptop:~/qsb $ qemu-img map alpha-init_0.qcow2
 Offset          Length          Mapped to       File
 0               0x800000        0x50000         alpha-init_0.qcow2
 0x4000000       0x700000        0x850000        alpha-init_0.qcow2
@@ -362,24 +361,24 @@ Offset          Length          Mapped to       File
 0x8600000       0x100000        0x1450000       alpha-init_0.qcow2
 0x8700000       0x100000        0x1750000       alpha-init_0.qcow2
 
-user@laptop:~$ qemu-img convert --target-format qcow2 alpha-init_0.qcow2 alpha-init_0-converted.qcow2
-user@laptop:~$ qemu-img map alpha-init_0-converted.qcow2
+user@laptop:~/qsb $ qemu-img convert --target-format qcow2 alpha-init_0.qcow2 alpha-init_0-converted.qcow2
+user@laptop:~/qsb $ qemu-img map alpha-init_0-converted.qcow2
 Offset          Length          Mapped to       File
 0               0x800000        0x50000         alpha-init_0-converted.qcow2
 0x4000000       0x800000        0x850000        alpha-init_0-converted.qcow2
 0x8000000       0x800000        0x1050000       alpha-init_0-converted.qcow2
 ```
-Et nos donnée sont toujours présentes :
+Et nos données sont toujours présentes :
 
 ```console
-user@laptop:~$ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0-converted.qcow2
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_0 bs=1M count=8 status=none
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_0 bs=1M count=8 skip=64 status=none
-user@laptop:~$ sudo dd if=/dev/nbd0 of=alpha-mark_C-read_0 bs=1M count=8 skip=128 status=none
-user@laptop:~$ sudo qemu-nbd --disconnect /dev/nbd0
+user@laptop:~/qsb $ sudo qemu-nbd --connect /dev/nbd0 alpha-init_0-converted.qcow2
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_A-read_0 bs=1M count=8 status=none
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_B-read_0 bs=1M count=8 skip=64 status=none
+user@laptop:~/qsb $ sudo dd if=/dev/nbd0 of=alpha-mark_C-read_0 bs=1M count=8 skip=128 status=none
+user@laptop:~/qsb $ sudo qemu-nbd --disconnect /dev/nbd0
 /dev/nbd0 disconnected
 
-user@laptop:~$ for mkid in ${MARK_IDS[@]} ; do cmp alpha-mark_${mkid} alpha-mark_${mkid}-read_0 && echo "mark_${mkid} is OK"; done
+user@laptop:~/qsb $ for mkid in ${MARK_IDS[@]} ; do cmp alpha-mark_${mkid} alpha-mark_${mkid}-read_0 && echo "mark_${mkid} is OK"; done
 mark_A is OK
 mark_B is OK
 mark_C is OK
